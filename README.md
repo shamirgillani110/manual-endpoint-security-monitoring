@@ -2,10 +2,6 @@
  
 Simulating a Metasploit-based intrusion end-to-end — payload creation, delivery, execution, command-and-control, and persistence — then manually detecting, triaging, and remediating it using only native OS tools on both a Windows and a Linux endpoint.
  
-![Meterpreter_Session_Windows](./screenshots/windows/05-meterpreter-session-established.png)
-![Meterpreter_Session_Linux](./screenshots/linux/02-meterpreter-session-established.png)
-![Network_Sockets](./screenshots/windows/09-netstat-suspicious-connection.png)
- 
 ---
  
 ## Project Overview
@@ -149,8 +145,7 @@ The command completed successfully.
 ```
  
 > **Note:** the `net share Loot=C:\Users\Shamir\victim` command itself wasn't captured cleanly in the original screenshot due to a terminal rendering glitch — the listing above (`net share` output showing the `Loot` share) is the actual evidence, and the create command is reproduced here for completeness.
- 
-![view](./screenshots/windows/07-smb-share-created.png)
+
  
 The share's accessibility was then verified:
  
