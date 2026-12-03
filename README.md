@@ -2,9 +2,9 @@
  
 Simulating a Metasploit-based intrusion end-to-end — payload creation, delivery, execution, command-and-control, and persistence — then manually detecting, triaging, and remediating it using only native OS tools on both a Windows and a Linux endpoint.
  
-![Screenshot placeholder](./screenshots/windows/05-meterpreter-session-established.png)
-![Screenshot placeholder](./screenshots/linux/02-meterpreter-session-established.png)
-![Screenshot placeholder](./screenshots/windows/09-netstat-suspicious-connection.png)
+![Meterpreter_Session_Windows](./screenshots/windows/05-meterpreter-session-established.png)
+![Meterpreter_Session_Linux](./screenshots/linux/02-meterpreter-session-established.png)
+![Network_Sockets](./screenshots/windows/09-netstat-suspicious-connection.png)
  
 ---
  
@@ -44,12 +44,12 @@ I ran the exact same methodology twice — once against a Windows 10 endpoint an
 
 ## Table of Contents
  
-- [Part 1 — Windows Endpoint](#part-1--windows-endpoint-investigation)
-- [Part 2 — Linux Endpoint](#part-2--linux-endpoint-investigation)
-- [MITRE ATT&CK Mapping](#️-mitre-attck-mapping)
-- [Indicators of Compromise](#-indicators-of-compromise-ioc-summary)
-- [Methodology Notes](#-methodology-note-why-network-analysis-first)
-- [Key Takeaways](#-key-takeaways--skills-demonstrated)
+- Part 1 — Windows Endpoint
+- Part 2 — Linux Endpoint
+- MITRE ATT&CK Mapping
+- Indicators of Compromise
+- Methodology Notes
+- Key Takeaways
  
 ---
  
@@ -70,7 +70,8 @@ $ file svchost.exe
 svchost.exe: PE32 executable (GUI) Intel 80386, for MS Windows, 5 sections
 ```
  
-`screenshots/windows/01-payload-creation-msfvenom.png`
+![ipconfig](./screenshots/windows/ip-config.png)
+![view](./screenshots/windows/01-payload-creation-msfvenom.png)
  
 ---
 
@@ -84,11 +85,11 @@ Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...
 192.168.18.108 - - [01/Dec/2026 18:16:42] "GET /svchost.exe HTTP/1.1" 200 -
 ```
  
-`screenshots/windows/02-payload-hosted-http-server.png`
+![view](./screenshots/windows/02-payload-hosted-http-server.png)
  
 A Wireshark capture on the network confirms the clear-text HTTP transfer of `svchost.exe` — this is the kind of evidence a network-based detection would catch before the file ever executes:
  
-`screenshots/windows/03-network-capture-wireshark-download.png`
+![view](./screenshots/windows/03-network-capture-wireshark-download.png)
  
 The victim then downloaded the file into `Downloads\` and executed it manually.
  
@@ -99,7 +100,8 @@ C:\Users\Shamir\Downloads>dir
 C:\Users\Shamir\Downloads>svchost.exe
 ```
  
-`screenshots/windows/04-victim-download-and-execute.png`
+![view](./screenshots/windows/04-victim-download-and-execute.png)
+![view](./screenshots/windows/victim-download.jpeg)
  
 ---
 
@@ -118,7 +120,7 @@ msf exploit(multi/handler) > exploit
 [*] Meterpreter session 1 opened (192.168.18.15:4444 -> 192.168.18.108:50108) at 2026-12-01 18:37:42 +0500
 ```
  
-`screenshots/windows/05-meterpreter-session-established.png`
+![view](./screenshots/windows/05-meterpreter-session-established.png)
  
 ---
 
@@ -131,7 +133,7 @@ meterpreter > shell
 C:\Users\Shamir\Downloads>mkdir \Users\Shamir\victim
 ```
  
-`screenshots/windows/06-create-staging-folder.png`
+![view](./screenshots/windows/06-create-staging-folder.png)
  
 ```
 C:\Windows\system32>net share Loot=C:\Users\Shamir\victim
@@ -148,7 +150,7 @@ The command completed successfully.
  
 > **Note:** the `net share Loot=C:\Users\Shamir\victim` command itself wasn't captured cleanly in the original screenshot due to a terminal rendering glitch — the listing above (`net share` output showing the `Loot` share) is the actual evidence, and the create command is reproduced here for completeness.
  
-`screenshots/windows/07-smb-share-created.png`
+![view](./screenshots/windows/07-smb-share-created.png)
  
 The share's accessibility was then verified:
  
@@ -157,7 +159,7 @@ C:\Users\Shamir\Downloads>net use \\192.168.18.108\Loot
 The command completed successfully.
 ```
  
-`screenshots/windows/08-smb-share-connected.png`
+![view](./screenshots/windows/08-smb-share-connected.png)
  
 ---
  
@@ -176,8 +178,12 @@ TCP    192.168.18.108:50108   192.168.18.15:4444   ESTABLISHED   9120
  
 A process named `svchost.exe` holding an outbound connection to an external host on port 4444 — a non-standard port with no legitimate Windows service association — immediately stood out as the pivot point for the rest of the investigation.
  
-`screenshots/windows/09-netstat-suspicious-connection.png`
+![view](./screenshots/windows/09-netstat-suspicious-connection.png)
  
+Attacker may abuse the windows shared directory facility to move laterally. To view shared folder i used net commands net share and net use
+
+![view](./screenshots/windows/share-details.png)
+
 ---
 
 ### 1.6 Investigation Phase II — Process Lineage & Command-Line Analysis
@@ -205,8 +211,8 @@ Image Name    PID    Modules
 svchost.exe   9120   ntdll.dll, wow64.dll, wow64win.dll, wow64cpu.dll
 ```
  
-`screenshots/windows/10-wmic-process-analysis-malicious.png`
-`screenshots/windows/11-tasklist-modules-malicious.png`
+![view](./screenshots/windows/10-wmic-process-analysis-malicious.png)
+![view](./screenshots/windows/11-tasklist-modules-malicious.png)
  
 **Anomalies found at this stage:**
  
@@ -233,7 +239,7 @@ Name          ParentProcessId  ProcessId
 services.exe  524              660
 ```
  
-`screenshots/windows/12-baseline-legitimate-svchost.png`
+![view](./screenshots/windows/12-baseline-legitimate-svchost.png)
  
 This confirms the expected, legitimate lineage: `services.exe (524)` → `svchost.exe -k netsvcs ... (660's child, 9188)`. Side-by-side with the malicious PID 9120 — no `-k` switch, an orphaned parent, and a near-empty module list — the contrast is conclusive evidence of process masquerading rather than a genuine OS process.
  
@@ -249,7 +255,7 @@ C:\Users\Shamir\Downloads>reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersio
 The operation completed successfully.
 ```
  
-`screenshots/windows/13-persistence-registry-added.png`
+![view](./screenshots/windows/13-persistence-registry-added.png)
  
 From the investigator's side, checking the standard autorun location revealed exactly that:
  
@@ -267,7 +273,7 @@ C:\Windows\system32>reg query "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Ru
  
 One benign entry (`MicrosoftEdgeAutoLaunch...`) and one malicious entry (`Backdoor`) were present side by side — a good reminder that persistence hunting always needs a baseline too, since autorun locations are never empty on a real machine. The malicious entry was removed and the removal verified.
  
-`screenshots/windows/14-persistence-found-and-removed.png`
+![view](./screenshots/windows/14-persistence-found-and-removed.png)
  
 ---
  
@@ -290,7 +296,7 @@ $ ls -la
 $ ./malware.elf
 ```
  
-`screenshots/linux/01-payload-creation-and-execution.png`
+![view](./screenshots/linux/01-payload-creation-and-execution.png)
  
 ---
 
@@ -307,7 +313,7 @@ msf exploit(multi/handler) > exploit
 [*] Meterpreter session 1 opened (192.168.18.15:4444 -> 192.168.18.15:56682) at 2026-12-01 22:03:01 +0500
 ```
  
-`screenshots/linux/02-meterpreter-session-established.png`
+![view](./screenshots/linux/02-meterpreter-session-established.png)
  
 ---
  
@@ -327,7 +333,7 @@ ESTAB   192.168.18.15:56682     192.168.18.15:4444    users:(("malware.elf",pid=
  
 Against the background noise of normal loopback connections (Ruby/Postgres), one process — `malware.elf`, PID 31702 — immediately stands out holding an established connection to port 4444.
  
-`screenshots/linux/03-ss-suspicious-connection.png`
+![view](./screenshots/linux/03-ss-suspicious-connection.png)
  
 ---
 
@@ -343,7 +349,7 @@ systemd(1)───systemd(6919)───gnome-terminal-(21549)───bash(222
  
 This confirms the process was launched interactively from a terminal session (`bash` → `malware.elf`) rather than, for example, a system service or init script — useful context for the persistence-hunting step later.
  
-`screenshots/linux/04-pstree-parent-child-analysis.png`
+![view](./screenshots/linux/04-pstree-parent-child-analysis.png)
  
 ---
 
@@ -360,8 +366,8 @@ malware.e  31702 shamir  4u   a_inode  0   [eventfd:27]
  
 `lsof` confirms the exact binary path on disk, its working directory, and — critically — file descriptor `3u`, the live TCP socket back to the C2 handler, plus an `eventfd` used internally by Meterpreter's event loop.
  
-`screenshots/linux/05-lsof-open-files-and-socket.png`
- 
+![view](./screenshots/linux/05-lsof-open-files-and-socket.png)
+
 ---
 
 ### 2.6 Investigation Phase IV — Live Activity
@@ -374,7 +380,7 @@ PID    USER    PR  NI  VIRT  RES  SHR S  %CPU %MEM  TIME+   COMMAND
  
 `top` was used to confirm the process is live and check for any obvious resource-usage anomalies against other running processes.
  
-`screenshots/linux/06-top-live-process-activity.png`
+![view](./screenshots/linux/06-top-live-process-activity.png)
 
 ---
  
@@ -394,7 +400,7 @@ $ sha256sum exe
 <sha256 hash>  exe
 ```
  
-`screenshots/linux/07-proc-cmdline-cwd-hash.png`
+![view](./screenshots/linux/07-proc-cmdline-cwd-hash.png)
  
 ```bash
 $ cat /proc/31702/environ | tr ':' '\n'
@@ -410,7 +416,7 @@ LANG=en_US.UTF-8
  
 Dumping the environment block corroborates the `pstree` finding — the process inherited a normal interactive desktop session's environment variables, consistent with a user double-clicking/running it from a terminal rather than it being spawned as a system service.
  
-`screenshots/linux/08-proc-environ-dump.png`
+![view](./screenshots/linux/08-proc-environ-dump.png)
 
 ---
 
@@ -423,7 +429,7 @@ $ sudo crontab -u shamir -l
  
 A per-user cron job re-executing the payload every hour — Linux's equivalent of the Windows Run key.
  
-`screenshots/linux/09-crontab-user-persistence-found.png`
+![view](./screenshots/linux/09-crontab-user-persistence-found.png)
  
 To scope the finding, the system-wide crontab was also checked to rule out a broader compromise:
  
@@ -439,7 +445,7 @@ $ cat /etc/crontab
  
 Only default distro entries were present system-wide, confirming the persistence mechanism was scoped to the compromised user's own crontab (`/var/spool/cron/crontabs/shamir`), not a system-wide implant.
  
-`screenshots/linux/10-etc-crontab-systemwide-check.png`
+![view](./screenshots/linux/10-etc-crontab-systemwide-check.png)
  
 ---
  
